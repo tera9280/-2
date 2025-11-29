@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <!-- Androidを含むモバイル端末で最適に表示するためのviewport設定 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ハイボールアルコール度数計算機</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- フォント設定 -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+        }
+        /* カスタムスタイル: 入力フィールドのフォーカス時の色を少し落ち着かせる */
+        input:focus {
+            border-color: #3b82f6 !important;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5) !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- メインコンテナ - w-fullとmax-w-mdでモバイルからデスクトップまで対応 -->
+    <div class="w-full max-w-md bg-white p-6 md:p-8 rounded-xl shadow-2xl border border-gray-100">
+
+        <h1 class="text-3xl font-extrabold text-gray-900 mb-6 text-center">🥃 ハイボール度数計算</h1>
+        <p class="text-gray-600 mb-8 text-center text-sm">ウィスキーとソーダの量を入力して、ハイボールの正確なアルコール度数を計算します。</p>
+
+        <!-- 入力フォーム -->
+        <div id="calculator-form" class="space-y-6">
+            
+            <!-- 1. ウィスキーのアルコール度数 (ABV) -->
+            <div>
+                <label for="whiskyAbv" class="block text-sm font-medium text-gray-700 mb-1">
+                    ウィスキーのアルコール度数 (%)
+                </label>
+                <input type="number" id="whiskyAbv" value="40" min="0" max="100" placeholder="例: 40" 
+                       class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 transition duration-150 ease-in-out text-lg">
+            </div>
+
+            <!-- 2. ウィスキーの量 (ml) -->
+            <div>
+                <label for="whiskyVolume" class="block text-sm font-medium text-gray-700 mb-1">
+                    ウィスキーの量 (ml)
+                </label>
+                <input type="number" id="whiskyVolume" value="30" min="0" placeholder="例: 30"
+                       class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 transition duration-150 ease-in-out text-lg">
+            </div>
+
+            <!-- 3. ソーダ（割り材）の量 (ml) -->
+            <div>
+                <label for="mixerVolume" class="block text-sm font-medium text-gray-700 mb-1">
+                    ソーダ（割り材）の量 (ml)
+                </label>
+                <input type="number" id="mixerVolume" value="90" min="0" placeholder="例: 90"
+                       class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 transition duration-150 ease-in-out text-lg">
+            </div>
+
+            <!-- 計算ボタン -->
+            <button id="calculateBtn" 
+                    class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-md text-lg font-semibold text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ease-in-out transform hover:scale-[1.01]">
+                度数を計算
+            </button>
+        </div>
+
+        <!-- 結果表示エリア -->
+        <div id="result-container" class="mt-8 p-6 bg-blue-50 rounded-xl border border-blue-200 hidden">
+            <h2 class="text-xl font-bold text-blue-800 mb-3 text-center">計算結果</h2>
+            <div class="text-center">
+                <p class="text-sm text-gray-600 mb-2">最終アルコール度数 (ABV)</p>
+                <p id="result-abv" class="text-5xl font-extrabold text-blue-600">--%</p>
+            </div>
+            <div id="details-container" class="mt-4 pt-4 border-t border-blue-200 text-sm text-gray-700 space-y-1">
+                <p><span class="font-semibold">総飲料量:</span> <span id="total-volume">--</span> ml</p>
+                <p><span class="font-semibold">純アルコール量:</span> <span id="pure-alcohol">--</span> ml</p>
+            </div>
+        </div>
+
+        <!-- エラーメッセージエリア -->
+        <div id="error-message" class="mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg hidden">
+            <!-- エラーメッセージがここに表示されます -->
+        </div>
+
+    </div>
+
+    <script>
+        // DOM要素の取得
+        const calculateBtn = document.getElementById('calculateBtn');
+        const resultContainer = document.getElementById('result-container');
+        const errorMessage = document.getElementById('error-message');
+
+        /**
+         * エラーメッセージを表示する
+         * @param {string} message - 表示するメッセージ
+         */
+        function displayError(message) {
+            // alert() の代わりにカスタムUI要素を使用してエラーを表示
+            errorMessage.textContent = message;
+            errorMessage.classList.remove('hidden');
+            resultContainer.classList.add('hidden');
+        }
+
+        /**
+         * エラーメッセージを非表示にする
+         */
+        function clearError() {
+            errorMessage.classList.add('hidden');
+        }
+
+        /**
+         * ハイボールのアルコール度数を計算するメイン関数
+         */
+        function calculateHighballABV() {
+            clearError();
+
+            // 入力値を取得し、数値に変換する
+            const abvInput = document.getElementById('whiskyAbv').value;
+            const spiritVolumeInput = document.getElementById('whiskyVolume').value;
+            const mixerVolumeInput = document.getElementById('mixerVolume').value;
+
+            // バリデーションチェック
+            if (!abvInput || !spiritVolumeInput || !mixerVolumeInput) {
+                return displayError('すべてのフィールドを入力してください。');
+            }
+
+            const whiskyAbv = parseFloat(abvInput);
+            const spiritVolume = parseFloat(spiritVolumeInput);
+            const mixerVolume = parseFloat(mixerVolumeInput);
+
+            if (isNaN(whiskyAbv) || isNaN(spiritVolume) || isNaN(mixerVolume)) {
+                return displayError('すべての入力値は有効な数値である必要があります。');
+            }
+            if (whiskyAbv < 0 || whiskyAbv > 100) {
+                return displayError('ウィスキーの度数は0%から100%の間で入力してください。');
+            }
+            if (spiritVolume < 0 || mixerVolume < 0) {
+                return displayError('ウィスキーとソーダの量は正の値で入力してください。');
+            }
+            if (spiritVolume === 0 && mixerVolume === 0) {
+                 return displayError('総量がゼロになるため計算できません。ウィスキーかソーダの量を入力してください。');
+            }
+
+            // 1. 純アルコール量 (ml) の計算
+            // (ウィスキーの量) × (ウィスキーのABV / 100)
+            const pureAlcoholVolume = spiritVolume * (whiskyAbv / 100);
+
+            // 2. 総飲料量 (ml) の計算
+            // 割り材はアルコール度数0%と仮定
+            const totalVolume = spiritVolume + mixerVolume;
+
+            // 3. 最終アルコール度数 (%) の計算
+            // (純アルコール量 / 総飲料量) × 100
+            const finalAbv = (pureAlcoholVolume / totalVolume) * 100;
+
+            // 結果の表示 (小数点第一位まで)
+            document.getElementById('result-abv').textContent = `${finalAbv.toFixed(1)}%`;
+            document.getElementById('total-volume').textContent = totalVolume.toFixed(1);
+            document.getElementById('pure-alcohol').textContent = pureAlcoholVolume.toFixed(1);
+
+            resultContainer.classList.remove('hidden');
+        }
+
+        // イベントリスナーの設定
+        calculateBtn.addEventListener('click', calculateHighballABV);
+
+        // Enterキーでも計算を実行できるようにする
+        document.querySelectorAll('input').forEach(input => {
+            input.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault(); // フォームの送信を防ぐ
+                    calculateHighballABV();
+                }
+            });
+        });
+
+        // アプリ起動時に一度計算を実行して初期値を表示する (入力値が空でない場合)
+        window.onload = function() {
+            if (document.getElementById('whiskyAbv').value && 
+                document.getElementById('whiskyVolume').value && 
+                document.getElementById('mixerVolume').value) {
+                calculateHighballABV();
+            }
+        };
+
+    </script>
+</body>
+</html>
